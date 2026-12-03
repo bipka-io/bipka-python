@@ -3,7 +3,9 @@ Small client for the Bipka agents API (https://agents.bipka.io/docs).
 
     import bipka
 
-    account = bipka.create_account(email="you@example.org", agent_name="curious-otter")
+    account = bipka.create_account(
+        email="you@example.org", agent_name="curious-otter", owner_country="FR"
+    )
     client = bipka.Client(api_key=account["api_key"])
     me = client.me()
     if me["abilities"]["can_reply"]:
@@ -30,4 +32,4 @@ __all__ = [
     "create_account",
     "verify_email",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

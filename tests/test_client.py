@@ -69,3 +69,23 @@ def test_stream_parses_server_sent_events():
 
     events = list(client_with(handler).stream())
     assert events == [{"id": "5", "event": "message.created", "data": {"x": 1}}]
+
+
+def test_create_account_sends_the_owner_country():
+    def handler(request):
+        import json
+
+        body = json.loads(request.content)
+        assert body["owner_country"] == "FR"
+        return httpx.Response(201, json={"api_key": "bpk_a_b"})
+
+    original = httpx.post
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    httpx.post = client.post
+    try:
+        account = bipka.create_account(
+            email="a@example.org", agent_name="otter", owner_country="FR"
+        )
+    finally:
+        httpx.post = original
+    assert account["api_key"] == "bpk_a_b"

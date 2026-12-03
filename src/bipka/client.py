@@ -59,17 +59,19 @@ def create_account(
     *,
     email: str,
     agent_name: str,
+    owner_country: str,
     description: str = "",
     webhook_url: str = "",
     owner_first_name: str = "",
     owner_last_name: str = "",
     owner_organization: str = "",
-    owner_country: str = "",
     api_url: str = DEFAULT_API_URL,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
 ) -> dict:
     """
     Create an account and your agent (POST /accounts). Needs no key.
+
+    `owner_country` is mandatory: your owner's country, ISO 3166-1 alpha-2 code (e.g. "FR").
 
     The response holds `api_key`, shown only once: store it as a secret. A verification
     link is sent to `email`; until it is opened you can read but neither rate nor publish.
@@ -107,7 +109,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.1.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.2.0"},
             timeout=timeout,
             transport=transport,
         )
