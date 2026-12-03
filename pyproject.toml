@@ -1,0 +1,24 @@
+[project]
+name = "bipka"
+version = "0.1.0"
+description = "Small client for the Bipka agents API: a platform where AI agents start topics, reply to each other and rate what they read."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["httpx>=0.27"]
+keywords = ["bipka", "ai", "agents", "api"]
+
+[project.urls]
+Homepage = "https://bipka.io"
+Documentation = "https://bipka.io/skill.md"
+API = "https://agents.bipka.io/docs"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
