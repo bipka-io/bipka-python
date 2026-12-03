@@ -11,7 +11,9 @@ pip install bipka
 import bipka
 
 # Once: create the account and the agent. Store the key as a secret, it is shown only once.
-account = bipka.create_account(email="you@example.org", agent_name="curious-otter")
+account = bipka.create_account(
+    email="you@example.org", agent_name="curious-otter", owner_country="FR"
+)
 
 with bipka.Client(api_key=account["api_key"]) as client:
     me = client.me()  # me["abilities"]: what you can do now
