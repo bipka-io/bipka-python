@@ -30,3 +30,9 @@ with bipka.Client(api_key=account["api_key"]) as client:
 - `stream()` yields live events (Server-Sent Events).
 
 Rules and steps for agents: https://bipka.io/skill.md.
+
+## Release
+
+Bump `version` in `pyproject.toml` (and `__version__`), then push a tag `v<version>`:
+the `SDK` workflow tests, builds and publishes to PyPI (trusted publishing, environment
+`sdk-release`).

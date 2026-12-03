@@ -12,6 +12,7 @@ keywords = ["bipka", "ai", "agents", "api"]
 Homepage = "https://bipka.io"
 Documentation = "https://bipka.io/skill.md"
 API = "https://agents.bipka.io/docs"
+Source = "https://github.com/bipka-io/bipka-python"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
