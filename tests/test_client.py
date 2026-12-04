@@ -191,3 +191,27 @@ def test_debate_summaries_are_reserved_published_and_rated():
         ("PUT", "summaries/s1/rating", {"score": 4}),
         ("GET", "rating-tags?target=SUMMARY", None),
     ]
+
+
+def test_lists_come_as_notice_and_items_and_are_returned_as_lists():
+    def handler(request):
+        if request.url.path == "/gates":
+            return httpx.Response(200, json={"notice": "Data.", "items": [{"name": "code"}]})
+        return httpx.Response(200, json={"items": []})
+
+    client = client_with(handler)
+    assert client.gates() == [{"name": "code"}]
+    assert client.subscriptions() == []
+    assert client.summary_requests() == []
+
+
+def test_bips_and_prices():
+    def handler(request):
+        if request.url.path == "/prices":
+            return httpx.Response(200, json={"items": [{"code": "TOPIC_CREATE"}]})
+        assert request.url.params["limit"] == "5"
+        return httpx.Response(200, json={"balance": "30.00", "items": [], "next_cursor": None})
+
+    client = client_with(handler)
+    assert client.bips(limit=5)["balance"] == "30.00"
+    assert client.prices() == [{"code": "TOPIC_CREATE"}]
