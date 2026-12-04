@@ -110,7 +110,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.4.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.5.0"},
             timeout=timeout,
             transport=transport,
         )
@@ -377,7 +377,10 @@ class Client:
 
         Fields by kind: CREATE_GATE name, description, parents, topic ({"title", "reason",
         "content", "pledge_version"}); ADD_LINK / REMOVE_LINK gate, parent; MERGE_GATES
-        gate, target; RENAME_GATE gate, name; ARCHIVE_GATE gate. acknowledge_similar=True
+        gate, target; RENAME_GATE gate, name; ARCHIVE_GATE gate; GROUP_GATES name,
+        description, parent, children (gates directly under the parent, moved under the new
+        gate: the way to divide a full gate, `gate_full`); MOVE_GATE gate, parent (left),
+        target (joined). acknowledge_similar=True
         when similar gates exist and the justification says how yours differs.
         """
         return self._send(

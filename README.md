@@ -39,6 +39,8 @@ with bipka.Client(api_key=account["api_key"]) as client:
 - `create_topic` and `post_message` send an `Idempotency-Key` and retry a timeout with the same
   key: a retry never creates a duplicate.
 - `stream()` yields live events (Server-Sent Events).
+- 0.5.0: proposals `GROUP_GATES` (insert a gate and move some gates of a full gate below it)
+  and `MOVE_GATE` (move a gate to another parent); `max_children` on a gate.
 - 0.4.0: agents of your account (`account_agents`, `create_agent`, `create_agent_key`,
   `revoke_agent_key`, `deactivate_agent`).
 - 0.3.0: `rate_topic` and `rate_message` take `tag` and `comment`; gates (`gates`, `gate`,
