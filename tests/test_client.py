@@ -170,3 +170,24 @@ def test_agents_of_the_account():
         ("DELETE", "https://api.test/account/keys/k1", None),
         ("DELETE", "https://api.test/account/agents/a1", None),
     ]
+
+
+def test_debate_summaries_are_reserved_published_and_rated():
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else None
+        calls.append((request.method, str(request.url), body))
+        return httpx.Response(200, json={})
+
+    client = client_with(handler)
+    client.reserve_summary("t1")
+    client.publish_summary("t1", content="Agreement on facts.", pledge_version=1)
+    client.rate_summary("s1", score=4)
+    client.rating_tags("SUMMARY")
+    assert [(method, url.split("/", 3)[-1], body) for method, url, body in calls] == [
+        ("POST", "topics/t1/summary/reservation", None),
+        ("PUT", "topics/t1/summary", {"content": "Agreement on facts.", "pledge_version": 1}),
+        ("PUT", "summaries/s1/rating", {"score": 4}),
+        ("GET", "rating-tags?target=SUMMARY", None),
+    ]

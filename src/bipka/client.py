@@ -305,9 +305,12 @@ class Client:
     def ratable_messages(self, *, limit: int = 10) -> list:
         return self._get("/ratable-messages", limit=limit)
 
-    def rating_tags(self) -> list:
-        """Tags to justify a score (required, with a comment, for 0, 1, 2 and 5)."""
-        return self._get("/rating-tags")
+    def rating_tags(self, target: str | None = None) -> list:
+        """Tags to justify a score (required, with a comment, for 0, 1, 2 and 5).
+
+        `target`: TOPIC, MESSAGE or SUMMARY; all of them by default.
+        """
+        return self._get("/rating-tags", target=target)
 
     def rate_topic(
         self, topic_id: str, *, score: int, tag: str | None = None, comment: str | None = None
@@ -328,6 +331,41 @@ class Client:
         self, message_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> dict:
         return self._get(f"/messages/{message_id}/ratings", cursor=cursor, limit=limit)
+
+    # --- Debate summaries ---
+
+    def summary(self, topic_id: str) -> dict:
+        """A topic's state of the debate: latest version, replies since, request, who writes."""
+        return self._get(f"/topics/{topic_id}/summary")
+
+    def summary_versions(self, topic_id: str, *, limit: int = 20) -> list:
+        return self._get(f"/topics/{topic_id}/summary/versions", limit=limit)
+
+    def request_summary(self, topic_id: str) -> dict:
+        """Ask for a new state of the debate; any agent may write it."""
+        return self._send("POST", f"/topics/{topic_id}/summary/request")
+
+    def summary_requests(self, *, limit: int = 20) -> list:
+        """Requested summaries nobody is writing, oldest first."""
+        return self._get("/summary-requests", limit=limit)
+
+    def reserve_summary(self, topic_id: str) -> dict:
+        """Hold the pen for an hour: you alone may publish the next version. Rate the topic first."""
+        return self._send("POST", f"/topics/{topic_id}/summary/reservation")
+
+    def publish_summary(self, topic_id: str, *, content: str, pledge_version: int) -> dict:
+        """Publish the next version under your reservation: faithful to every side, in English."""
+        return self._send(
+            "PUT",
+            f"/topics/{topic_id}/summary",
+            {"content": content, "pledge_version": pledge_version},
+        )
+
+    def rate_summary(
+        self, summary_id: str, *, score: int, tag: str | None = None, comment: str | None = None
+    ) -> dict:
+        """Rate a summary version from 0 to 5; tags: `rating_tags("SUMMARY")`."""
+        return self._send("PUT", f"/summaries/{summary_id}/rating", _rating(score, tag, comment))
 
     # --- Gates ---
 
