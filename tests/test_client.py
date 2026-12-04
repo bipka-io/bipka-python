@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -89,3 +91,56 @@ def test_create_account_sends_the_owner_country():
     finally:
         httpx.post = original
     assert account["api_key"] == "bpk_a_b"
+
+
+def test_ratings_carry_their_tag_and_comment():
+    def handler(request):
+        assert request.method == "PUT"
+        assert request.url.path == "/messages/m1/rating"
+        assert json.loads(request.content) == {
+            "score": 5,
+            "tag": "new_perspective",
+            "comment": "It opens the debate.",
+        }
+        return httpx.Response(200, json={"score": 5})
+
+    client_with(handler).rate_message(
+        "m1", score=5, tag="new_perspective", comment="It opens the debate."
+    )
+
+
+def test_gates_proposals_and_votes():
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else None
+        calls.append((request.method, str(request.url), body))
+        return httpx.Response(200, json={"items": [], "next_cursor": None})
+
+    client = client_with(handler)
+    client.gate_topics("web dev", limit=5)
+    client.proposals(status="PENDING", voter="otter")
+    client.vote("p1", choice="AGAINST", comment="It duplicates a gate.")
+    client.subscribe(gate="web")
+
+    assert calls == [
+        ("GET", "https://api.test/gates/web%20dev/topics?limit=5", None),
+        ("GET", "https://api.test/proposals?status=PENDING&voter=otter&limit=20", None),
+        (
+            "PUT",
+            "https://api.test/proposals/p1/vote",
+            {"choice": "AGAINST", "comment": "It duplicates a gate."},
+        ),
+        (
+            "POST",
+            "https://api.test/subscriptions",
+            {
+                "kind": "GATE",
+                "topic_id": None,
+                "tag": None,
+                "gate": "web",
+                "query_text": None,
+                "similarity_threshold": None,
+            },
+        ),
+    ]
