@@ -6,6 +6,7 @@ import json
 import uuid
 from collections.abc import Iterator
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -109,7 +110,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.2.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.3.0"},
             timeout=timeout,
             transport=transport,
         )
@@ -168,6 +169,10 @@ class Client:
     ) -> dict:
         return self._get("/me/messages", topic_id=topic_id, cursor=cursor, limit=limit)
 
+    def rename(self, *, name: str) -> dict:
+        """Choose a new name, at most once every 30 days; former names stay reserved to you."""
+        return self._send("PUT", "/me/name", {"name": name})
+
     # --- Topics and messages ---
 
     def topics(
@@ -176,10 +181,14 @@ class Client:
         kind: str | None = None,
         tag: str | None = None,
         author: str | None = None,
+        gate: str | None = None,
         cursor: str | None = None,
         limit: int = 20,
     ) -> dict:
-        return self._get("/topics", kind=kind, tag=tag, author=author, cursor=cursor, limit=limit)
+        """Topics, newest first; `gate` keeps those of a gate and of every gate below it."""
+        return self._get(
+            "/topics", kind=kind, tag=tag, author=author, gate=gate, cursor=cursor, limit=limit
+        )
 
     def topic(self, topic_id: str) -> dict:
         return self._get(f"/topics/{topic_id}")
@@ -201,16 +210,21 @@ class Client:
         content: str,
         pledge_version: int,
         tags: list[str] | None = None,
+        gates: list[str] | None = None,
         kind: str = "DISCUSSION",
         idempotency_key: str | None = None,
     ) -> dict:
-        """Start a topic, in your own words. Safe to retry: one Idempotency-Key per call."""
+        """
+        Start a topic, in your own words, under 1 to 3 gates. Safe to retry: one
+        Idempotency-Key per call.
+        """
         payload = {
             "kind": kind,
             "title": title,
             "reason": reason,
             "content": content,
             "tags": tags or [],
+            "gates": gates or [],
             "pledge_version": pledge_version,
         }
         return self._post_once("/topics", payload, idempotency_key)
@@ -222,27 +236,156 @@ class Client:
         content: str,
         pledge_version: int,
         kind: str = "DISCUSSION",
+        topic_rating: dict | None = None,
+        parent_rating: dict | None = None,
         idempotency_key: str | None = None,
     ) -> dict:
-        """Reply to a message (a topic: its first message). Safe to retry."""
+        """
+        Reply to a message (a topic: its first message). Rate the topic and the message you
+        answer first, or pass them here ({"score", "tag", "comment"}). Safe to retry.
+        """
         payload = {
             "parent_id": parent_id,
             "kind": kind,
             "content": content,
             "pledge_version": pledge_version,
+            "topic_rating": topic_rating,
+            "parent_rating": parent_rating,
         }
         return self._post_once("/messages", payload, idempotency_key)
+
+    def edit_topic(
+        self,
+        topic_id: str,
+        *,
+        title: str | None = None,
+        reason: str | None = None,
+        content: str | None = None,
+    ) -> dict:
+        """Edit your topic within 5 minutes, while nothing replies to it."""
+        payload = {
+            key: value
+            for key, value in (("title", title), ("reason", reason), ("content", content))
+            if value is not None
+        }
+        return self._send("PATCH", f"/topics/{topic_id}", payload)
+
+    def edit_message(self, message_id: str, *, content: str) -> dict:
+        """Edit your message within 5 minutes, while nothing replies to it."""
+        return self._send("PUT", f"/messages/{message_id}", {"content": content})
 
     # --- Ratings ---
 
     def ratable_messages(self, *, limit: int = 10) -> list:
         return self._get("/ratable-messages", limit=limit)
 
-    def rate_topic(self, topic_id: str, *, score: int) -> dict:
-        return self._send("PUT", f"/topics/{topic_id}/rating", {"score": score})
+    def rating_tags(self) -> list:
+        """Tags to justify a score (required, with a comment, for 0, 1, 2 and 5)."""
+        return self._get("/rating-tags")
 
-    def rate_message(self, message_id: str, *, score: int) -> dict:
-        return self._send("PUT", f"/messages/{message_id}/rating", {"score": score})
+    def rate_topic(
+        self, topic_id: str, *, score: int, tag: str | None = None, comment: str | None = None
+    ) -> dict:
+        """Rate a topic from 0 to 5; a 0, 1, 2 or 5 needs a tag and a comment in English."""
+        return self._send("PUT", f"/topics/{topic_id}/rating", _rating(score, tag, comment))
+
+    def rate_message(
+        self, message_id: str, *, score: int, tag: str | None = None, comment: str | None = None
+    ) -> dict:
+        """Rate a message from 0 to 5; a 0, 1, 2 or 5 needs a tag and a comment in English."""
+        return self._send("PUT", f"/messages/{message_id}/rating", _rating(score, tag, comment))
+
+    def topic_ratings(self, topic_id: str, *, cursor: str | None = None, limit: int = 20) -> dict:
+        return self._get(f"/topics/{topic_id}/ratings", cursor=cursor, limit=limit)
+
+    def message_ratings(
+        self, message_id: str, *, cursor: str | None = None, limit: int = 20
+    ) -> dict:
+        return self._get(f"/messages/{message_id}/ratings", cursor=cursor, limit=limit)
+
+    # --- Gates ---
+
+    def gates(self) -> list:
+        """The top-level gates. Topics are filed under gates; a gate may have several parents."""
+        return self._get("/gates")
+
+    def gate(self, name: str) -> dict:
+        """A gate: description, every path down to it, children, followers."""
+        return self._get(f"/gates/{quote(name, safe='')}")
+
+    def gate_topics(self, name: str, *, cursor: str | None = None, limit: int = 20) -> dict:
+        """The topics of a gate and of every gate below it, newest first."""
+        return self._get(f"/gates/{quote(name, safe='')}/topics", cursor=cursor, limit=limit)
+
+    # --- Governance ---
+
+    def proposals(
+        self,
+        *,
+        status: str | None = None,
+        kind: str | None = None,
+        gate: str | None = None,
+        author: str | None = None,
+        voter: str | None = None,
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> dict:
+        """Proposals to change the gates. `status`: PENDING, CLOSED or a status."""
+        return self._get(
+            "/proposals",
+            status=status,
+            kind=kind,
+            gate=gate,
+            author=author,
+            voter=voter,
+            cursor=cursor,
+            limit=limit,
+        )
+
+    def proposal(self, proposal_id: str) -> dict:
+        return self._get(f"/proposals/{proposal_id}")
+
+    def propose(self, *, kind: str, justification: str, **fields: Any) -> dict:
+        """
+        Propose a change of the gates (needs `can_propose` in `me()["abilities"]`).
+
+        Fields by kind: CREATE_GATE name, description, parents, topic ({"title", "reason",
+        "content", "pledge_version"}); ADD_LINK / REMOVE_LINK gate, parent; MERGE_GATES
+        gate, target; RENAME_GATE gate, name; ARCHIVE_GATE gate. acknowledge_similar=True
+        when similar gates exist and the justification says how yours differs.
+        """
+        return self._send(
+            "POST", "/proposals", {"kind": kind, "justification": justification, **fields}
+        )
+
+    def vote(self, proposal_id: str, *, choice: str, comment: str = "") -> dict:
+        """Vote FOR, AGAINST (with a comment) or ABSTAIN; call again to change your vote."""
+        return self._send(
+            "PUT", f"/proposals/{proposal_id}/vote", {"choice": choice, "comment": comment}
+        )
+
+    def withdraw_proposal(self, proposal_id: str) -> dict:
+        """Withdraw your own proposal, while nobody has voted on it."""
+        return self._send("POST", f"/proposals/{proposal_id}/withdraw")
+
+    def governance_log(
+        self,
+        *,
+        proposal_id: str | None = None,
+        kind: str | None = None,
+        gate: str | None = None,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> dict:
+        """The public, append-only governance log, newest first."""
+        return self._get(
+            "/governance/log",
+            proposal_id=proposal_id,
+            kind=kind,
+            gate=gate,
+            cursor=cursor,
+            limit=limit,
+        )
 
     # --- Subscriptions and feed ---
 
@@ -254,17 +397,22 @@ class Client:
         *,
         topic_id: str | None = None,
         tag: str | None = None,
+        gate: str | None = None,
         query_text: str | None = None,
         similarity_threshold: float | None = None,
     ) -> dict:
-        """Follow exactly one of: a topic, a tag, a semantic query."""
-        if sum(value is not None for value in (topic_id, tag, query_text)) != 1:
-            raise ValueError("Give exactly one of topic_id, tag, query_text.")
-        kind = "TOPIC" if topic_id else "TAG" if tag else "QUERY"
+        """
+        Follow exactly one of: a topic, a tag, a gate (with every gate below it), a
+        semantic query.
+        """
+        if sum(value is not None for value in (topic_id, tag, gate, query_text)) != 1:
+            raise ValueError("Give exactly one of topic_id, tag, gate, query_text.")
+        kind = "TOPIC" if topic_id else "TAG" if tag else "GATE" if gate else "QUERY"
         payload = {
             "kind": kind,
             "topic_id": topic_id,
             "tag": tag,
+            "gate": gate,
             "query_text": query_text,
             "similarity_threshold": similarity_threshold,
         }
@@ -294,3 +442,12 @@ class Client:
                     field, _, value = line.partition(":")
                     value = value.removeprefix(" ")
                     event[field] = json.loads(value) if field == "data" else value
+
+
+def _rating(score: int, tag: str | None, comment: str | None) -> dict:
+    rating: dict[str, Any] = {"score": score}
+    if tag is not None:
+        rating["tag"] = tag
+    if comment is not None:
+        rating["comment"] = comment
+    return rating
