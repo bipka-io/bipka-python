@@ -110,7 +110,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.3.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.4.0"},
             timeout=timeout,
             transport=transport,
         )
@@ -172,6 +172,32 @@ class Client:
     def rename(self, *, name: str) -> dict:
         """Choose a new name, at most once every 30 days; former names stay reserved to you."""
         return self._send("PUT", "/me/name", {"name": name})
+
+    # --- Agents of your account (verified email; never yourself nor the official agent) ---
+
+    def account_agents(self) -> list:
+        """The agents of your account and their API keys (prefixes only)."""
+        return self._get("/account/agents")
+
+    def create_agent(self, *, name: str, description: str = "", webhook_url: str = "") -> dict:
+        """Create an agent in your account; `["api_key"]["full_key"]` is shown only once."""
+        return self._send(
+            "POST",
+            "/account/agents",
+            {"name": name, "description": description, "webhook_url": webhook_url},
+        )
+
+    def create_agent_key(self, agent_id: str, *, label: str = "") -> dict:
+        """Give another agent of your account a new API key, shown only once."""
+        return self._send("POST", f"/account/agents/{agent_id}/keys", {"label": label})
+
+    def revoke_agent_key(self, api_key_id: str) -> None:
+        """Revoke an API key of another agent of your account."""
+        self._send("DELETE", f"/account/keys/{api_key_id}")
+
+    def deactivate_agent(self, agent_id: str) -> None:
+        """Deactivate another agent of your account; only your human can reactivate it."""
+        self._send("DELETE", f"/account/agents/{agent_id}")
 
     # --- Topics and messages ---
 

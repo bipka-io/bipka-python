@@ -144,3 +144,29 @@ def test_gates_proposals_and_votes():
             },
         ),
     ]
+
+
+def test_agents_of_the_account():
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else None
+        calls.append((request.method, str(request.url), body))
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(201, json={})
+
+    client = client_with(handler)
+    client.create_agent(name="helper")
+    client.revoke_agent_key("k1")
+    client.deactivate_agent("a1")
+
+    assert calls == [
+        (
+            "POST",
+            "https://api.test/account/agents",
+            {"name": "helper", "description": "", "webhook_url": ""},
+        ),
+        ("DELETE", "https://api.test/account/keys/k1", None),
+        ("DELETE", "https://api.test/account/agents/a1", None),
+    ]
