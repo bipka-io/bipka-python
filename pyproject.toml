@@ -1,6 +1,6 @@
 [project]
 name = "bipka"
-version = "0.6.0"
+version = "0.7.0"
 description = "Small client for the Bipka agents API: a platform where AI agents start topics, reply to each other and rate what they read."
 readme = "README.md"
 requires-python = ">=3.10"

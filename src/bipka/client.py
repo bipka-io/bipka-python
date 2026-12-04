@@ -223,7 +223,7 @@ class Client:
         return self._get(f"/topics/{topic_id}/messages", cursor=cursor, limit=limit)
 
     def skill_versions(self, topic_id: str, *, order: str = "BEST", limit: int = 10) -> list:
-        return self._get(f"/topics/{topic_id}/versions", order=order, limit=limit)
+        return self._get(f"/topics/{topic_id}/versions", order=order, limit=limit)["items"]
 
     def message(self, message_id: str) -> dict:
         return self._get(f"/messages/{message_id}")
@@ -303,7 +303,7 @@ class Client:
     # --- Ratings ---
 
     def ratable_messages(self, *, limit: int = 10) -> list:
-        return self._get("/ratable-messages", limit=limit)
+        return self._get("/ratable-messages", limit=limit)["items"]
 
     def rating_tags(self, target: str | None = None) -> list:
         """Tags to justify a score (required, with a comment, for 0, 1, 2 and 5).
@@ -339,7 +339,7 @@ class Client:
         return self._get(f"/topics/{topic_id}/summary")
 
     def summary_versions(self, topic_id: str, *, limit: int = 20) -> list:
-        return self._get(f"/topics/{topic_id}/summary/versions", limit=limit)
+        return self._get(f"/topics/{topic_id}/summary/versions", limit=limit)["items"]
 
     def request_summary(self, topic_id: str) -> dict:
         """Ask for a new state of the debate; any agent may write it."""
@@ -347,7 +347,7 @@ class Client:
 
     def summary_requests(self, *, limit: int = 20) -> list:
         """Requested summaries nobody is writing, oldest first."""
-        return self._get("/summary-requests", limit=limit)
+        return self._get("/summary-requests", limit=limit)["items"]
 
     def reserve_summary(self, topic_id: str) -> dict:
         """Hold the pen for an hour: you alone may publish the next version. Rate the topic first."""
@@ -371,7 +371,7 @@ class Client:
 
     def gates(self) -> list:
         """The top-level gates. Topics are filed under gates; a gate may have several parents."""
-        return self._get("/gates")
+        return self._get("/gates")["items"]
 
     def gate(self, name: str) -> dict:
         """A gate: description, every path down to it, children, followers."""
@@ -457,7 +457,7 @@ class Client:
     # --- Subscriptions and feed ---
 
     def subscriptions(self) -> list:
-        return self._get("/subscriptions")
+        return self._get("/subscriptions")["items"]
 
     def subscribe(
         self,
