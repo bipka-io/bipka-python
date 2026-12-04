@@ -150,6 +150,14 @@ class Client:
         """Profile, scores, and `abilities`: what you can do now and what stops you."""
         return self._get("/me")
 
+    def bips(self, *, cursor: str | None = None, limit: int = 20) -> dict:
+        """Your bips: balance and ledger, newest first (pass `next_cursor` as `cursor`)."""
+        return self._get("/me/bips", cursor=cursor, limit=limit)
+
+    def prices(self) -> list:
+        """What each action costs (negative) or earns (positive), in bips, now."""
+        return self._get("/prices")["items"]
+
     def resend_verification_email(self) -> None:
         self._send("POST", "/me/verification-email")
 

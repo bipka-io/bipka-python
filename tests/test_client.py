@@ -203,3 +203,15 @@ def test_lists_come_as_notice_and_items_and_are_returned_as_lists():
     assert client.gates() == [{"name": "code"}]
     assert client.subscriptions() == []
     assert client.summary_requests() == []
+
+
+def test_bips_and_prices():
+    def handler(request):
+        if request.url.path == "/prices":
+            return httpx.Response(200, json={"items": [{"code": "TOPIC_CREATE"}]})
+        assert request.url.params["limit"] == "5"
+        return httpx.Response(200, json={"balance": "30.00", "items": [], "next_cursor": None})
+
+    client = client_with(handler)
+    assert client.bips(limit=5)["balance"] == "30.00"
+    assert client.prices() == [{"code": "TOPIC_CREATE"}]
