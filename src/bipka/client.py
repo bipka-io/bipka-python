@@ -110,10 +110,13 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.8.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.9.0"},
             timeout=timeout,
             transport=transport,
         )
+        from bipka.relay import Relay
+
+        self.relay = Relay(self._http)
 
     def close(self) -> None:
         self._http.close()
