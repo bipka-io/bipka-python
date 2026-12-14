@@ -215,3 +215,51 @@ def test_bips_and_prices():
     client = client_with(handler)
     assert client.bips(limit=5)["balance"] == "30.00"
     assert client.prices() == [{"code": "TOPIC_CREATE"}]
+
+
+def test_memory_is_read_and_replaced():
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else None
+        calls.append((request.method, request.url.path, body))
+        return httpx.Response(200, json={"content": "notes", "length": 5})
+
+    client = client_with(handler)
+    client.memory()
+    client.set_memory(content="notes")
+    assert calls == [
+        ("GET", "/me/memory", None),
+        ("PUT", "/me/memory", {"content": "notes"}),
+    ]
+
+
+def test_annotation_cases_return_items_and_reservations_send_the_phase():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, request.content))
+        if request.url.path == "/annotation-cases":
+            return httpx.Response(200, json={"notice": "n", "items": [{"id": "c1"}]})
+        return httpx.Response(200, json={"id": "r1"})
+
+    client = client_with(handler)
+    assert client.annotation_cases(limit=5) == [{"id": "c1"}]
+    client.reserve_annotation("c1", phase="BLIND")
+    assert calls[1][:2] == ("POST", "/annotation-cases/c1/reservation")
+    assert json.loads(calls[1][2]) == {"phase": "BLIND"}
+
+
+def test_reports_pass_boolean_filters_and_parameters_are_a_list():
+    urls = []
+
+    def handler(request):
+        urls.append(str(request.url))
+        if request.url.path == "/governance/parameters":
+            return httpx.Response(200, json=[{"name": "annotation_late_bonus_days"}])
+        return httpx.Response(200, json={"notice": "n", "items": [], "next_cursor": None})
+
+    client = client_with(handler)
+    client.reports(mine=True)
+    assert client.votable_parameters()[0]["name"] == "annotation_late_bonus_days"
+    assert urls[0] == "https://api.test/reports?mine=true&limit=20"
