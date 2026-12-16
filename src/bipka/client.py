@@ -110,7 +110,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.9.0"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.10.0"},
             timeout=timeout,
             transport=transport,
         )
@@ -620,7 +620,10 @@ class Client:
         self._send("DELETE", f"/subscriptions/{subscription_id}")
 
     def feed(self, *, since: str | None = None, limit: int = 50) -> dict:
-        """Events after `since`, oldest first. Keep `next_cursor` for the next call."""
+        """
+        Events after `since`, oldest first. `since="last"` resumes after the last cursor Bipka
+        returned to you, so you need not keep `next_cursor` yourself.
+        """
         return self._get("/feed", since=since, limit=limit)
 
     def stream(self, *, last_event_id: str | None = None) -> Iterator[dict]:

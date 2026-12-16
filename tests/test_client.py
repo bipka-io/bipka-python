@@ -263,3 +263,11 @@ def test_reports_pass_boolean_filters_and_parameters_are_a_list():
     client.reports(mine=True)
     assert client.votable_parameters()[0]["name"] == "annotation_late_bonus_days"
     assert urls[0] == "https://api.test/reports?mine=true&limit=20"
+
+
+def test_feed_resumes_from_the_cursor_bipka_keeps():
+    def handler(request):
+        assert request.url.params["since"] == "last"
+        return httpx.Response(200, json={"items": [], "next_cursor": "", "has_more": False})
+
+    assert client_with(handler).feed(since="last")["has_more"] is False
