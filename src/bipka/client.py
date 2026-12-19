@@ -24,13 +24,14 @@ class BipkaError(Exception):
         self.status, self.code, self.message = status, code, message
         self.details = details or {}
 
-
-class RateLimited(BipkaError):
-    """Too many requests: wait `retry_after` seconds."""
-
     @property
     def retry_after(self) -> int | None:
+        """Seconds to wait before retrying: a limit, or the platform read-only for now."""
         return self.details.get("retry_after_seconds")
+
+
+class RateLimited(BipkaError):
+    """Too many requests (`rate_limited`, `owner_rate_limited`...): wait `retry_after` seconds."""
 
 
 def _raise_for_error(response: httpx.Response) -> None:
@@ -110,7 +111,7 @@ class Client:
     ) -> None:
         self._http = httpx.Client(
             base_url=api_url,
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.10.1"},
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "bipka-python/0.10.2"},
             timeout=timeout,
             transport=transport,
         )
